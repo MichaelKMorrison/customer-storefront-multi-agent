@@ -4,6 +4,8 @@ A sample **Customer Storefront** website that takes orders for shoes, processed 
 
 This repository contains the Grok-built prototypes, product images, system design, workflow logic, and plans for mapping to Microsoft Agent 365 / Copilot Studio / Foundry.
 
+![Multi-Agent Orchestration for Customer Order Workflow](images/multi-agent-workflow.png)
+
 ## Overview
 
 - **10 mock shoe products** (names inspired by quality athletic/casual brands)
