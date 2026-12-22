@@ -6,6 +6,8 @@ This repository contains the Grok-built prototypes, product images, system desig
 
 ![Multi-Agent Orchestration for Customer Order Workflow](images/multi-agent-workflow.png)
 
+*Sequential and conditional handoff flow: Intake Bot → RegisterBot → ClarityNeeded Bot → Order Processing Bot → Response Bot, with loop-back for clarification.*
+
 ## Overview
 
 - **10 mock shoe products** (names inspired by quality athletic/casual brands)
