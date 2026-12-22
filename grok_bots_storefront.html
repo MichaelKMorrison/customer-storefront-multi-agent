@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Grok Multi-Agent Storefront</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #0f172a; color: #e2e8f0; }
+  h1, h2 { color: #f8fafc; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: 1fr 380px; gap: 20px; }
+  .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .product { background: #1e293b; padding: 8px; border-radius: 8px; text-align: center; font-size: 13px; }
+  .product img { width: 100%; height: 100px; object-fit: cover; border-radius: 4px; }
+  .price { color: #38bdf8; font-weight: bold; }
+  input, button, select, textarea { padding: 8px; margin: 4px 0; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; width: 100%; box-sizing: border-box; }
+  button { background: #3b82f6; color: white; border: none; cursor: pointer; font-weight: 600; }
+  button:hover { background: #2563eb; }
+  .dashboard { background: #1e293b; padding: 16px; border-radius: 12px; }
+  .bot { padding: 10px; margin: 6px 0; border-radius: 8px; background: #334155; font-size: 13px; transition: all 0.3s; }
+  .bot.active { background: #3b82f6; color: white; box-shadow: 0 0 12px #3b82f6; }
+  .bot.success { background: #16a34a; }
+  .bot.pending { background: #ca8a04; color: #1e293b; }
+  .bot.error { background: #dc2626; }
+  .log { background: #0f172a; padding: 10px; border-radius: 6px; height: 220px; overflow-y: auto; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+  .note { font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Grok Multi-Agent Customer Storefront</h1>
+  <p class="note">Orders are processed by specialized Grok bots that hand off to each other. Try a registered email (demo@registered.com) vs any other email.</p>
+
+  <div class="grid">
+    <div>
+      <h2>Products</h2>
+      <div class="products" id="products"></div>
+      <div style="margin-top:16px; background:#1e293b; padding:16px; border-radius:12px;">
+        <h3>Place Order</h3>
+        <input type="email" id="email" placeholder="Email (demo@registered.com is registered)">
+        <select id="channel">
+          <option value="website">Website Form (structured)</option>
+          <option value="email">Email Order (free text)</option>
+        </select>
+        <textarea id="emailText" placeholder="For email channel: describe what you want (e.g. 'I need two AirStride Runners and one PeakFlex Trail')" style="height:70px; display:none;"></textarea>
+        <button onclick="placeOrder()">Submit Order to Grok Bots</button>
+      </div>
+    </div>
+
+    <div class="dashboard">
+      <h2>Live Orchestration Dashboard</h2>
+      <div id="bots">
+        <div class="bot" id="bot-intake">IntakeBot</div>
+        <div class="bot" id="bot-register">RegisterBot</div>
+        <div class="bot" id="bot-clarity">ClarityNeeded</div>
+        <div class="bot" id="bot-process">OrderProcessor</div>
+        <div class="bot" id="bot-response">ResponseBot</div>
+      </div>
+      <h3 style="margin-top:16px;">Agent Log</h3>
+      <div class="log" id="log">Waiting for order...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const products = [
+  {id:1, name:"AirStride Runner", price:129, img:"images/e6fac7b9-ae77-45ff-a6ee-216b663f38b5.jpg"},
+  {id:2, name:"PeakFlex Trail", price:149, img:"images/08673ef8-74ec-48d4-a5fe-06c9e3f5955d.jpg"},
+  {id:3, name:"UrbanStep Casual", price:89, img:"images/ee711c61-9505-4ed3-88eb-dec8ffc4cddb.jpg"},
+  {id:4, name:"EliteCourt Pro", price:119, img:"images/f032a2b8-0658-46ce-a16a-f0057d29933b.jpg"},
+  {id:5, name:"NightGlow Fashion", price:139, img:"images/a922e0b3-83af-4d2a-a696-4209df747f1f.jpg"},
+  {id:6, name:"ComfortSole Daily", price:99, img:"images/04986390-418f-4f51-bd81-238117766b2a.jpg"},
+  {id:7, name:"SpeedDash Trainer", price:109, img:"images/d906c136-122b-466e-9566-834c4a2af5db.jpg"},
+  {id:8, name:"ClassicLeather Oxford", price:159, img:"images/281c823e-f938-43bc-9479-c29cf56b0bf6.jpg"},
+  {id:9, name:"AquaFlex Sandal", price:69, img:"images/67c1aa8f-b7c6-461a-95e5-567c7721db89.jpg"},
+  {id:10, name:"WinterGrip Boot", price:179, img:"images/4d6c871a-660b-4d95-9e4b-d40c3502a8dc.jpg"}
+];
+
+const registered = ["demo@registered.com", "customer@example.com"];
+
+function renderProducts() {
+  const el = document.getElementById("products");
+  products.forEach(p => {
+    el.innerHTML += `
+      <div class="product">
+        <img src="${p.img}" alt="">
+        <div>${p.name}</div>
+        <div class="price">$${p.price}</div>
+        <input type="number" min="0" value="0" id="qty-${p.id}" style="width:60px">
+      </div>`;
+  });
+}
+
+document.getElementById("channel").onchange = e => {
+  document.getElementById("emailText").style.display = e.target.value === "email" ? "block" : "none";
+};
+
+function log(msg) {
+  const el = document.getElementById("log");
+  el.textContent += msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+
+function setBot(id, state) {
+  document.querySelectorAll(".bot").forEach(b => b.className = "bot");
+  const el = document.getElementById(id);
+  if (el) el.className = "bot " + state;
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function placeOrder() {
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  const channel = document.getElementById("channel").value;
+  if (!email) return alert("Enter an email");
+
+  document.getElementById("log").textContent = "";
+  setBot("bot-intake", "active");
+  log(`[IntakeBot] Received ${channel} order from ${email}`);
+
+  let items = [];
+  let total = 0;
+
+  if (channel === "website") {
+    products.forEach(p => {
+      const qty = parseInt(document.getElementById(`qty-${p.id}`).value) || 0;
+      if (qty > 0) { items.push({...p, qty}); total += p.price * qty; }
+    });
+    if (!items.length) return alert("Select at least one product");
+    log(`[IntakeBot] Structured order: ${items.map(i => i.name + " x" + i.qty).join(", ")} = $${total}`);
+  } else {
+    const text = document.getElementById("emailText").value || "I want some running shoes";
+    log(`[IntakeBot] Free-text email: "${text}"`);
+    items = [{name: "Interpreted from email", price: 0, qty: 1}];
+  }
+
+  await delay(900);
+
+  setBot("bot-register", "active");
+  log(`[RegisterBot] Checking registration for ${email}...`);
+  await delay(1000);
+
+  const isReg = registered.includes(email);
+  if (!isReg) {
+    setBot("bot-register", "pending");
+    log(`[RegisterBot] Not registered. Triggering registration email and holding order in PendingRegistration for 5 minutes.`);
+    log(`[RegisterBot] If not completed → order will be trashed.`);
+    await delay(1200);
+    setBot("bot-register", "error");
+    log(`[RegisterBot] Demo timeout: order trashed. (In production RegisterBot emails the customer.)`);
+    return;
+  }
+
+  setBot("bot-register", "success");
+  log(`[RegisterBot] Registered. Handing off to next agent.`);
+  await delay(700);
+
+  if (channel === "email") {
+    setBot("bot-clarity", "active");
+    log(`[ClarityNeeded] Grok analyzing free-text intent...`);
+    await delay(1400);
+    log(`[ClarityNeeded] Matched products and quantities. Proceeding.`);
+    setBot("bot-clarity", "success");
+    await delay(600);
+  } else {
+    setBot("bot-clarity", "success");
+    log(`[ClarityNeeded] Skipped — web form is already structured.`);
+  }
+
+  setBot("bot-process", "active");
+  log(`[OrderProcessor] Writing to system of record. Reserving inventory. Order #${Math.floor(Math.random()*9000+1000)}`);
+  await delay(1100);
+  setBot("bot-process", "success");
+  log(`[OrderProcessor] System-of-record updated. Total $${total || "TBD"}`);
+
+  setBot("bot-response", "success");
+  log(`[ResponseBot] Confirmation sent to ${email}. Workflow complete.`);
+  log(`--- All Grok bots finished ---`);
+}
+
+renderProducts();
+</script>
+</body>
+</html>
