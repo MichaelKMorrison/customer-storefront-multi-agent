@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Storefront - Quality Footwear</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #333; }
+  h1 { text-align: center; color: #1a1a1a; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; margin-bottom: 30px; }
+  .product { background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center; }
+  .product img { width: 100%; height: 140px; object-fit: cover; border-radius: 4px; }
+  .product h3 { margin: 8px 0 4px; font-size: 14px; }
+  .product .price { font-weight: bold; color: #0078d4; margin-bottom: 8px; }
+  .qty { width: 60px; padding: 4px; }
+  .order-form { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 30px; }
+  .order-form input, .order-form button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+  .order-form button { background: #0078d4; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
+  .order-form button:hover { background: #005a9e; }
+  .note { font-size: 14px; color: #666; margin-top: 10px; }
+  .workflow { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  .flow-steps { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+  .step { flex: 1; min-width: 140px; padding: 12px; background: #eee; border-radius: 6px; text-align: center; font-size: 13px; transition: all 0.3s; }
+  .step.active { background: #0078d4; color: white; transform: scale(1.05); }
+  .step.success { background: #107c10; color: white; }
+  .step.pending { background: #ffb900; color: #333; }
+  .step.error { background: #d13438; color: white; }
+  .status { margin-top: 15px; padding: 15px; background: #f0f0f0; border-radius: 6px; min-height: 60px; }
+  .email-note { background: #e6f2ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #0078d4; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Quality Footwear Storefront</h1>
+  <p style="text-align:center;">Order premium shoes online or via email. Prototype demonstrating multi-bot order processing workflow.</p>
+
+  <div class="email-note">
+    <strong>Email Orders:</strong> Send purchase requests to orders@qualityfootwear.example. Include product name and quantity. Our intake bots will process and may request clarification if needed.
+  </div>
+
+  <div class="products" id="products"></div>
+
+  <div class="order-form">
+    <h2>Place Order</h2>
+    <label>Your Email (for registration check):</label>
+    <input type="email" id="email" placeholder="you@example.com" required>
+    <button onclick="submitOrder()">Submit Order via Website</button>
+    <p class="note">Registered demo emails: demo@registered.com, customer@example.com. Others trigger registration flow.</p>
+  </div>
+
+  <div class="workflow">
+    <h2>Live Demo: Multi-Bot Workflow Dashboard</h2>
+    <p>Watch the flow light up as bots process the request. Intake → Registration Check → Clarity (if email) → Processing → Confirmation.</p>
+    <div class="flow-steps">
+      <div class="step" id="step-intake">1. Intake Bots<br>(Website / Email)</div>
+      <div class="step" id="step-register">2. RegisterBot<br>(Check List)</div>
+      <div class="step" id="step-clarity">3. ClarityNeeded<br>(AI Intent Check)</div>
+      <div class="step" id="step-process">4. Order Processing<br>(System of Record)</div>
+      <div class="step" id="step-reply">5. Response Bot<br>(Confirm to Customer)</div>
+    </div>
+    <div class="status" id="status">Awaiting order submission...</div>
+  </div>
+</div>
+
+<script>
+const products = [
+  { id: 1, name: "AirStride Runner", price: 129, img: "images/e6fac7b9-ae77-45ff-a6ee-216b663f38b5.jpg", brand: "StrideForce" },
+  { id: 2, name: "PeakFlex Trail", price: 149, img: "images/08673ef8-74ec-48d4-a5fe-06c9e3f5955d.jpg", brand: "FlexPeak" },
+  { id: 3, name: "UrbanStep Casual", price: 89, img: "images/ee711c61-9505-4ed3-88eb-dec8ffc4cddb.jpg", brand: "CityStep" },
+  { id: 4, name: "EliteCourt Pro", price: 119, img: "images/f032a2b8-0658-46ce-a16a-f0057d29933b.jpg", brand: "CourtElite" },
+  { id: 5, name: "NightGlow Fashion", price: 139, img: "images/a922e0b3-83af-4d2a-a696-4209df747f1f.jpg", brand: "LuxeStride" },
+  { id: 6, name: "ComfortSole Daily", price: 99, img: "images/04986390-418f-4f51-bd81-238117766b2a.jpg", brand: "DailyComfort" },
+  { id: 7, name: "SpeedDash Trainer", price: 109, img: "images/d906c136-122b-466e-9566-834c4a2af5db.jpg", brand: "DashForce" },
+  { id: 8, name: "ClassicLeather Oxford", price: 159, img: "images/281c823e-f938-43bc-9479-c29cf56b0bf6.jpg", brand: "HeritageLeather" },
+  { id: 9, name: "AquaFlex Sandal", price: 69, img: "images/67c1aa8f-b7c6-461a-95e5-567c7721db89.jpg", brand: "AquaStep" },
+  { id: 10, name: "WinterGrip Boot", price: 179, img: "images/4d6c871a-660b-4d95-9e4b-d40c3502a8dc.jpg", brand: "GripWinter" }
+];
+
+const registered = ["demo@registered.com", "customer@example.com", "admin@qualityfootwear.example"];
+
+function renderProducts() {
+  const container = document.getElementById('products');
+  products.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'product';
+    div.innerHTML = `
+      <img src="${p.img}" alt="${p.name}">
+      <h3>${p.name}</h3>
+      <div class="price">$${p.price}</div>
+      <small>${p.brand}</small><br>
+      Qty: <input type="number" class="qty" id="qty-${p.id}" min="0" value="0">
+    `;
+    container.appendChild(div);
+  });
+}
+
+function resetSteps() {
+  document.querySelectorAll('.step').forEach(s => s.className = 'step');
+}
+
+function activateStep(id, className = 'active') {
+  document.getElementById(id).classList.add(className);
+}
+
+function updateStatus(msg) {
+  document.getElementById('status').innerHTML = msg;
+}
+
+async function submitOrder() {
+  const email = document.getElementById('email').value.trim().toLowerCase();
+  if (!email) { alert('Please enter your email'); return; }
+
+  const orderItems = [];
+  let total = 0;
+  products.forEach(p => {
+    const qty = parseInt(document.getElementById(`qty-${p.id}`).value) || 0;
+    if (qty > 0) {
+      orderItems.push({ ...p, qty });
+      total += p.price * qty;
+    }
+  });
+
+  if (orderItems.length === 0) { alert('Please select at least one product'); return; }
+
+  resetSteps();
+  updateStatus('Order received from website form...');
+
+  activateStep('step-intake');
+  await delay(800);
+  updateStatus(`IntakeBot processed website order from ${email}. Items: ${orderItems.map(i => i.name + ' x' + i.qty).join(', ')}. Total: $${total}`);
+
+  activateStep('step-register');
+  await delay(1000);
+  const isRegistered = registered.includes(email);
+  if (!isRegistered) {
+    document.getElementById('step-register').classList.add('pending');
+    updateStatus(`RegisterBot: Email ${email} not in registered list. Sent registration request. Order held in PendingRegistration table for 5 minutes. If not completed, order will be trashed.`);
+    await delay(1500);
+    updateStatus('Demo: Registration not completed within timeout. Order trashed. (In production, RegisterBot emails customer to complete signup.)');
+    document.getElementById('step-register').classList.add('error');
+    return;
+  }
+  document.getElementById('step-register').classList.add('success');
+  updateStatus(`RegisterBot: ${email} is registered. Passing order forward.`);
+
+  activateStep('step-clarity', 'success');
+  await delay(600);
+  updateStatus('ClarityNeeded: Web form order is structured. No AI intent clarification required. (Email orders would route here for product matching via AI.)');
+
+  activateStep('step-process');
+  await delay(1000);
+  updateStatus(`Order Processing Bot: Entered into system of record. Order #${Math.floor(Math.random()*9000)+1000}. Inventory reserved. Total $${total}.`);
+
+  activateStep('step-reply', 'success');
+  await delay(800);
+  updateStatus(`Response Bot: Confirmation email sent to ${email}. Order confirmed! Thank you for shopping with Quality Footwear. Live system-of-record updated.`);
+
+  products.forEach(p => document.getElementById(`qty-${p.id}`).value = 0);
+}
+
+function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+renderProducts();
+</script>
+</body>
+</html>
